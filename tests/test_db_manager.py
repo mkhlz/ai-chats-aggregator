@@ -109,3 +109,56 @@ def test_insert_link_with_metadata(temp_db):
         assert row["chat_created_at"] == "2024-03-01T10:00:00+00:00"
         assert row["chat_updated_at"] == "2024-03-01T11:30:00+00:00"
         assert row["post_created_at"] == "2024-03-01T12:00:00+00:00"
+
+
+def test_auto_migration_for_legacy_db(tmp_path):
+    import sqlite3
+
+    db_file = str(tmp_path / "legacy_ai_links.db")
+    conn = sqlite3.connect(db_file)
+    conn.execute(
+        """
+        CREATE TABLE shared_links (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ai_platform TEXT NOT NULL,
+            chat_uuid TEXT NOT NULL UNIQUE,
+            canonical_url TEXT NOT NULL,
+            source_aggregator TEXT NOT NULL,
+            source_url TEXT NOT NULL
+        );
+    """
+    )
+    conn.execute(
+        """
+        INSERT INTO shared_links (ai_platform, chat_uuid, canonical_url, source_aggregator, source_url)
+        VALUES ('ChatGPT', 'old-uuid-1234', 'https://chatgpt.com/share/old-uuid-1234', 'reddit', 'https://reddit.com/r/test')
+    """
+    )
+    conn.commit()
+    conn.close()
+
+    # Initializing DatabaseManager should automatically run migrations and add missing columns including updated_at
+    db_mgr = DatabaseManager(db_path=db_file)
+
+    link_update = SharedLink(
+        ai_platform="ChatGPT",
+        chat_uuid="old-uuid-1234",
+        canonical_url="https://chatgpt.com/share/old-uuid-1234",
+        source_aggregator="reddit",
+        source_url="https://reddit.com/r/test",
+        chat_title="Backfilled Title",
+        model_name="gpt-4",
+    )
+
+    updated_count = db_mgr.update_null_metadata_batch([link_update])
+    assert updated_count == 1
+
+    with db_mgr.get_connection() as conn:
+        row = conn.execute(
+            "SELECT chat_title, model_name, updated_at FROM shared_links WHERE chat_uuid = ?",
+            ("old-uuid-1234",),
+        ).fetchone()
+        assert row["chat_title"] == "Backfilled Title"
+        assert row["model_name"] == "gpt-4"
+        assert row["updated_at"] is not None
+

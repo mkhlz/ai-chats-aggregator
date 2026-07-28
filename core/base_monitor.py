@@ -151,7 +151,9 @@ class BaseMonitor(ABC):
                 timeout=req_timeout,
                 json=json,
             )
-            if response.status_code in (429, 403):
+            if response.status_code in (429, 403) or (
+                response.status_code == 400 and "throttle_violation" in response.text
+            ):
                 logger.warning(
                     f"[{self.name}] HTTP {response.status_code} received from {url}."
                     " Possible rate limit or bot detection."

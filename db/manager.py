@@ -38,6 +38,8 @@ class DatabaseManager:
             with conn:
                 conn.execute("PRAGMA journal_mode=WAL;")
                 conn.execute("PRAGMA synchronous=NORMAL;")
+            self._run_migrations(conn)
+            with conn:
                 conn.executescript(CREATE_TABLE_SQL)
             self._run_migrations(conn)
 
@@ -46,11 +48,15 @@ class DatabaseManager:
         Safely adds new columns to existing shared_links tables without data loss.
         """
         new_columns = [
+            ("raw_url", "TEXT"),
+            ("author", "TEXT"),
             ("chat_title", "TEXT"),
             ("model_name", "TEXT"),
             ("chat_created_at", "DATETIME"),
             ("chat_updated_at", "DATETIME"),
             ("post_created_at", "DATETIME"),
+            ("discovered_at", "DATETIME"),
+            ("updated_at", "DATETIME"),
         ]
         with conn:
             cursor = conn.cursor()
