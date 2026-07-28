@@ -61,6 +61,13 @@ class BaseMonitor(ABC):
         """
         pass
 
+    def fetch_historical(self, since_year: int = 2022) -> List[SharedLink]:
+        """
+        Retrospectively harvest historical AI chat links from since_year (default 2022) to date.
+        Monitors should override this method if they support historical range queries.
+        """
+        return self.fetch_batch()
+
     def can_execute(self) -> bool:
         """Check if circuit breaker allows execution."""
         if self.state == "CLOSED":

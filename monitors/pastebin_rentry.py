@@ -19,6 +19,7 @@ class PastebinRentryMonitor(BaseMonitor):
 
     PUBLIC_FEEDS = [
         ("rentry", "https://rentry.co"),
+        ("paste_debian", "https://paste.debian.net/"),
     ]
 
     @property

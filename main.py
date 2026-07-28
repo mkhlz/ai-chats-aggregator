@@ -72,6 +72,22 @@ def main() -> None:
         help="Fetch and populate metadata for existing records where metadata is NULL.",
     )
     parser.add_argument(
+        "--backfill-hn",
+        action="store_true",
+        help="Retrospectively harvest 2,400+ historical AI chat links from Hacker News via Algolia Search API.",
+    )
+    parser.add_argument(
+        "--historical",
+        action="store_true",
+        help="Retrospectively harvest historical AI chat links from since-year (default 2022) till date across all monitors.",
+    )
+    parser.add_argument(
+        "--since-year",
+        type=int,
+        default=2022,
+        help="Start year for historical harvesting (default: 2022).",
+    )
+    parser.add_argument(
         "--db-path",
         type=str,
         default=None,
@@ -101,6 +117,38 @@ def main() -> None:
         console.print("[cyan]Backfilling metadata for existing records...[/cyan]")
         updated = orchestrator.backfill_null_metadata()
         console.print(f"[bold green]Backfilled metadata for {updated} records.[/bold green]")
+        return
+    if args.backfill_hn:
+        console.print("[cyan]Harvesting historical AI chat links from Hacker News (Algolia API)...[/cyan]")
+        from monitors.hacker_news import HackerNewsMonitor
+        hn_monitor = HackerNewsMonitor()
+        links = hn_monitor.fetch_historical(since_year=2022)
+        console.print(f"[bold green]Discovered {len(links)} historical links from Hacker News![/bold green]")
+        inserted_count = db_manager.insert_links_batch(links)
+        console.print(f"[bold magenta]Inserted {inserted_count} new unique historical records![/bold magenta]")
+        if inserted_count > 0:
+            orchestrator.backfill_null_metadata()
+        print_stats(db_manager)
+        return
+    if args.historical:
+        console.print(f"[cyan]Harvesting historical AI chat links from {args.since_year} till date across all monitors...[/cyan]")
+        monitors = orchestrator.discover_monitors()
+        total_inserted = 0
+        for monitor in monitors:
+            console.print(f"  • Harvesting historical data from [bold cyan]{monitor.name}[/bold cyan]...")
+            try:
+                links = monitor.fetch_historical(since_year=args.since_year)
+                inserted_count = db_manager.insert_links_batch(links)
+                console.print(f"    -> [bold green]Discovered {len(links)} links, inserted {inserted_count} new unique records[/bold green]")
+                total_inserted += inserted_count
+            except Exception as e:
+                console.print(f"    -> [red]Failed historical harvest for {monitor.name}: {e}[/red]")
+
+        console.print(f"[bold magenta]Total new unique historical records inserted across all monitors: {total_inserted}[/bold magenta]")
+        if total_inserted > 0:
+            console.print("[cyan]Enriching metadata for newly discovered historical records...[/cyan]")
+            orchestrator.backfill_null_metadata()
+        print_stats(db_manager)
         return
     monitors = orchestrator.discover_monitors()
 
