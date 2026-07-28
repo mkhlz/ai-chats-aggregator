@@ -29,6 +29,7 @@ class SharedLink:
     discovered_at: str = field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )
+    updated_at: Optional[str] = None
 
 
 CREATE_TABLE_SQL = """
@@ -46,7 +47,8 @@ CREATE TABLE IF NOT EXISTS shared_links (
     chat_created_at DATETIME,
     chat_updated_at DATETIME,
     post_created_at DATETIME,
-    discovered_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    discovered_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME
 );
 CREATE INDEX IF NOT EXISTS idx_platform ON shared_links(ai_platform);
 CREATE INDEX IF NOT EXISTS idx_source ON shared_links(source_aggregator);

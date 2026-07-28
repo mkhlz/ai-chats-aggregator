@@ -174,7 +174,7 @@ class DatabaseManager:
     def update_null_metadata_batch(self, links: List[SharedLink]) -> int:
         """
         Updates metadata columns (chat_title, model_name, timestamps, post_created_at)
-        for existing records where those columns are currently NULL.
+        for existing records where those columns are currently NULL, and sets updated_at timestamp.
         """
         if not links:
             return 0
@@ -185,7 +185,8 @@ class DatabaseManager:
                 chat_title = COALESCE(chat_title, ?),
                 model_name = COALESCE(model_name, ?),
                 chat_created_at = COALESCE(chat_created_at, ?),
-                chat_updated_at = COALESCE(chat_updated_at, ?)
+                chat_updated_at = COALESCE(chat_updated_at, ?),
+                updated_at = CURRENT_TIMESTAMP
             WHERE chat_uuid = ?
         """
         records = [
